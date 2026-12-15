@@ -174,6 +174,7 @@ let timerRemaining = 180;
 let icebergs = [];
 let warningFlash = 0;
 let comboPopups = [];
+let splashes = [];
 
 function createLaneControls(count) {
   lanes = laneDefaults.slice(0, count).map((lane, i) => ({
@@ -226,6 +227,10 @@ function loadLevel(n) {
   timerRemaining = config.timer;
   cargoId = 0;
   activeLane = 0;
+  splashes = [];
+  if (LEVELS[levelIndex].hazards.includes("calving")) {
+    splashes.push({ x: 820, y: 380, life: 1.8, max: 1.8 });
+  }
   highlightActiveLane();
   transition(STATES.PLAYING);
 }
@@ -640,6 +645,8 @@ function gameLoop(now) {
   collisionCooldown = Math.max(0, collisionCooldown - dt);
   comboPopups.forEach(popup => { popup.life -= dt; popup.y -= 38 * dt; });
   comboPopups = comboPopups.filter(popup => popup.life > 0);
+  splashes.forEach(splash => splash.life -= dt);
+  splashes = splashes.filter(splash => splash.life > 0);
   draw();
   requestAnimationFrame(gameLoop);
 }
@@ -660,6 +667,20 @@ function draw() {
     ctx.font = "bold 22px Segoe UI";
     ctx.textAlign = "center";
     ctx.fillText(popup.text, popup.x, popup.y);
+    ctx.restore();
+  });
+  splashes.forEach(splash => {
+    ctx.save();
+    ctx.globalAlpha = splash.life / splash.max;
+    ctx.strokeStyle = "#dffcff";
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 12; i++) {
+      const angle = i / 12 * Math.PI * 2;
+      ctx.beginPath();
+      ctx.moveTo(splash.x, splash.y);
+      ctx.lineTo(splash.x + Math.cos(angle) * 70 * (1.8 - splash.life), splash.y - 30 - Math.sin(angle) * 18);
+      ctx.stroke();
+    }
     ctx.restore();
   });
   ctx.fillStyle = "#9bc1ce";
