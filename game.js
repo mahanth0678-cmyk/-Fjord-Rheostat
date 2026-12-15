@@ -47,6 +47,32 @@ function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
 
+function showTutorial() {
+  transition(STATES.TUTORIAL);
+  const steps = [
+    "Select a rheostat with 1–2 or click its lane panel.",
+    "Drag the dial or use ←/→ to adjust resistance.",
+    "Lower resistance increases belt speed.",
+    "Watch cargo spacing and avoid the same lane gap.",
+    "Red warning zones indicate collision risk.",
+    "Clean deliveries build combo multipliers.",
+    "Deliver cargo before the timer reaches zero."
+  ];
+  let step = 0;
+  overlay.classList.remove("hidden");
+  const render = () => {
+    overlay.innerHTML = `<div class="menu-card"><h1>TRAINING ${step + 1}/7</h1><p>${steps[step]}</p><div class="menu-actions"><button id="tutorial-next" class="selected">${step === steps.length - 1 ? "BEGIN" : "NEXT"}</button></div></div>`;
+    document.getElementById("tutorial-next").addEventListener("click", () => {
+      step++;
+      if (step >= steps.length) {
+        overlay.classList.add("hidden");
+        transition(STATES.PLAYING);
+      } else render();
+    });
+  };
+  render();
+}
+
 const LEVELS = [
   { name:"Rheostat Training", lanes:2, target:10, collisions:2, timer:180, spawn:2.8, maxSpeed:1, icebergs:[], hazards:[] },
   { name:"Glacier Crisis", lanes:3, target:20, collisions:3, timer:150, spawn:2.4, maxSpeed:1.05, icebergs:[{lane:1,progress:.58,size:42,pattern:"drift"}], hazards:["icebergs"] },
@@ -499,12 +525,15 @@ function showLevelIntro(index) {
   overlay.innerHTML = `
     <div class="menu-card">
       <h1>SECTOR 0${index + 1}</h1>
-      <p id="intro-description">Preparing fjord control systems...</p>
+      <p id="intro-description">${LEVELS[index].name} - Target ${LEVELS[index].target} cargo // ${LEVELS[index].collisions} impact limit</p>
       <div class="menu-actions"><button id="intro-start" class="selected">ENTER SECTOR</button></div>
     </div>`;
   document.getElementById("intro-start").addEventListener("click", () => {
-    overlay.classList.add("hidden");
-    transition(STATES.PLAYING);
+    if (index === 0) showTutorial();
+    else {
+      overlay.classList.add("hidden");
+      transition(STATES.PLAYING);
+    }
   });
 }
 
