@@ -84,6 +84,75 @@ class Conveyor {
   }
 }
 
+const laneDefaults = [
+  { name: "LANE 01", points: [{x:70,y:430},{x:1180,y:430}] },
+  { name: "LANE 02", points: [{x:70,y:520},{x:1180,y:520}] },
+  { name: "LANE 03", points: [{x:70,y:610},{x:1180,y:610}] },
+  { name: "LANE 04", points: [{x:70,y:475},{x:390,y:475},{x:820,y:575},{x:1180,y:575}] },
+  { name: "LANE 05", points: [{x:70,y:565},{x:390,y:565},{x:820,y:465},{x:1180,y:465}] }
+];
+
+let lanes = [];
+let activeLane = 0;
+
+function createLaneControls(count) {
+  lanes = laneDefaults.slice(0, count).map((lane, i) => ({
+    ...lane,
+    resistance: 35,
+    targetResistance: 35,
+    speed: 0,
+    blocked: false,
+    surgeTimer: 0
+  }));
+  rheostatList.innerHTML = "";
+  lanes.forEach((lane, i) => {
+    const el = document.createElement("div");
+    el.className = `rheostat ${i === activeLane ? "active" : ""}`;
+    el.dataset.lane = i;
+    el.innerHTML = `<div class="dial"><span class="dial-label">${i + 1}</span></div>
+      <div class="rheo-info"><div class="rheo-head"><span class="lane-name">${lane.name}</span><i class="lane-light"></i></div>
+      <div class="resistance">${lane.resistance}%</div><small>SPEED <b class="speed-value">--</b></small>
+      <div class="speedbar"><i></i></div></div>`;
+    el.addEventListener("pointerdown", event => {
+      activeLane = i;
+      highlightActiveLane();
+      el.setPointerCapture(event.pointerId);
+      adjustResistanceFromPointer(event, i);
+    });
+    el.addEventListener("pointermove", event => {
+      if (el.hasPointerCapture(event.pointerId)) adjustResistanceFromPointer(event, i);
+    });
+    rheostatList.appendChild(el);
+  });
+  highlightActiveLane();
+}
+
+function highlightActiveLane() {
+  document.querySelectorAll(".rheostat").forEach((el, i) => el.classList.toggle("active", i === activeLane));
+}
+
+function adjustResistanceFromPointer(event, laneIndex) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const x = Math.max(0, Math.min(event.clientX - rect.left, rect.width));
+  const resistance = Math.round((1 - x / rect.width) * 100);
+  lanes[laneIndex].targetResistance = Math.max(0, Math.min(100, resistance));
+}
+
+function updateLaneControls(dt) {
+  lanes.forEach((lane, i) => {
+    lane.resistance += (lane.targetResistance - lane.resistance) * Math.min(1, dt * 12);
+    lane.speed = lane.blocked ? 0 : 0.18 + (1 - lane.resistance / 100) * 0.82;
+    const el = document.querySelectorAll(".rheostat")[i];
+    if (!el) return;
+    el.querySelector(".resistance").textContent = `${Math.round(lane.resistance)}%`;
+    el.querySelector(".speed-value").textContent = `${Math.round(lane.speed * 100)}%`;
+    el.querySelector(".speedbar i").style.width = `${lane.speed * 100}%`;
+    el.querySelector(".dial").style.transform = `rotate(${-135 + lane.resistance * 2.7}deg)`;
+    el.querySelector(".lane-light").classList.toggle("blocked", lane.blocked);
+    el.classList.toggle("surge", lane.surgeTimer > 0);
+  });
+}
+
 function drawEnvironment(level) {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, "#9fc8d8");
@@ -224,6 +293,19 @@ function showLevelIntro(index) {
 }
 
 window.addEventListener("keydown", event => {
+  if (/^[1-5]$/.test(event.key)) {
+    const index = Number(event.key) - 1;
+    if (lanes[index]) {
+      activeLane = index;
+      highlightActiveLane();
+    }
+  }
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    if (lanes[activeLane]) {
+      lanes[activeLane].targetResistance = Math.max(0, Math.min(100,
+        lanes[activeLane].targetResistance + (event.key === "ArrowRight" ? 5 : -5)));
+    }
+  }
   if (event.key === "Enter") {
     if (state === STATES.MENU) showLevelSelect();
     else if (state === STATES.LEVEL_INTRO) {
