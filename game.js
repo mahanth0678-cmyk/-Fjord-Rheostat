@@ -139,6 +139,7 @@ let collisions = 0;
 let timerRemaining = 180;
 let icebergs = [];
 let warningFlash = 0;
+let comboPopups = [];
 
 function createLaneControls(count) {
   lanes = laneDefaults.slice(0, count).map((lane, i) => ({
@@ -305,6 +306,7 @@ function updateCargo(dt) {
       else if (combo === 5) combo = 7;
       comboBest = Math.max(comboBest, combo);
       timerRemaining += levelIndex >= 4 ? 3 : 2;
+      comboPopups.push({ text: `CLEAN x${combo}`, x: 640, y: 320, life: 1.2 });
     }
   }
 }
@@ -519,6 +521,8 @@ function gameLoop(now) {
   if (lanes.length) updateLaneControls(dt);
   if (lanes.length && state === STATES.PLAYING) updateCargo(dt);
   collisionCooldown = Math.max(0, collisionCooldown - dt);
+  comboPopups.forEach(popup => { popup.life -= dt; popup.y -= 38 * dt; });
+  comboPopups = comboPopups.filter(popup => popup.life > 0);
   draw();
   requestAnimationFrame(gameLoop);
 }
@@ -532,6 +536,15 @@ function draw() {
   });
   icebergs.forEach(iceberg => iceberg.draw());
   cargos.forEach(cargo => cargo.draw());
+  comboPopups.forEach(popup => {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, popup.life * 2);
+    ctx.fillStyle = "#ffd58a";
+    ctx.font = "bold 22px Segoe UI";
+    ctx.textAlign = "center";
+    ctx.fillText(popup.text, popup.x, popup.y);
+    ctx.restore();
+  });
   ctx.fillStyle = "#9bc1ce";
   ctx.font = "12px Segoe UI";
   ctx.fillText(`FPS ${Math.round(fps)}`, 12, 22);
