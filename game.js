@@ -150,6 +150,7 @@ function registerCollision(position) {
   score = Math.max(0, score - 250);
   combo = 1;
   warningFlash = 18;
+  spawnParticles(position.x, position.y, "#b9eef7", 24);
 }
 
 const laneDefaults = [
@@ -388,7 +389,9 @@ function updateCargo(dt) {
     cargos[i].update(dt);
     if (cargos[i].progress >= 1) {
       cargos[i].delivered = true;
+      const deliveryPoint = { ...cargos[i].position };
       cargos.splice(i, 1);
+      spawnParticles(deliveryPoint.x, deliveryPoint.y, "#9cecff", 14);
       delivered++;
       score += 100 * combo;
       if (combo < 3) combo++;
@@ -404,6 +407,16 @@ function updateCargo(dt) {
 
 let surgeTimer = 0;
 let surgeInterval = 8;
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    particlePool.push({
+      x, y, vx: (Math.random() - .5) * 180, vy: (Math.random() - .7) * 180,
+      life: .5 + Math.random() * .7, maxLife: 1.2, color, size: 2 + Math.random() * 5
+    });
+  }
+  if (particlePool.length > 300) particlePool.splice(0, particlePool.length - 300);
+}
+const particlePool = [];
 function applyHazards(dt) {
   const hazards = LEVELS[levelIndex].hazards;
   if (hazards.includes("surges")) {
@@ -666,6 +679,8 @@ function gameLoop(now) {
   collisionCooldown = Math.max(0, collisionCooldown - dt);
   comboPopups.forEach(popup => { popup.life -= dt; popup.y -= 38 * dt; });
   comboPopups = comboPopups.filter(popup => popup.life > 0);
+  particlePool.forEach(p => { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; });
+  while (particlePool.length && particlePool[0].life <= 0) particlePool.shift();
   splashes.forEach(splash => splash.life -= dt);
   splashes = splashes.filter(splash => splash.life > 0);
   draw();
@@ -690,6 +705,12 @@ function draw() {
     ctx.fillText(popup.text, popup.x, popup.y);
     ctx.restore();
   });
+  particlePool.forEach(p => {
+    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.globalAlpha = 1;
   splashes.forEach(splash => {
     ctx.save();
     ctx.globalAlpha = splash.life / splash.max;
