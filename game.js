@@ -643,6 +643,7 @@ function showLevelIntro(index) {
 }
 
 window.addEventListener("keydown", event => {
+  if (event.key.toLowerCase() === "r") restartLevel();
   if (/^[1-5]$/.test(event.key)) {
     const index = Number(event.key) - 1;
     if (lanes[index]) {
