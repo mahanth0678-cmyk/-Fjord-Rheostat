@@ -689,7 +689,8 @@ function resumeGame() {
 
 function restartLevel() {
   overlay.classList.add("hidden");
-  transition(STATES.PLAYING);
+  if (lanes.length) loadLevel(levelIndex);
+  else showLevelSelect();
 }
 
 window.addEventListener("resize", resizeCanvas);
