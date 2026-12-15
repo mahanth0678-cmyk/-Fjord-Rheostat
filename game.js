@@ -644,6 +644,9 @@ function showLevelIntro(index) {
 
 window.addEventListener("keydown", event => {
   if (event.key.toLowerCase() === "r") restartLevel();
+  if (event.key.toLowerCase() === "d") debugVisible = !debugVisible;
+  if (event.key === "[" && LEVELS[levelIndex]) LEVELS[levelIndex].spawn = Math.max(.8, LEVELS[levelIndex].spawn - .1);
+  if (event.key === "]" && LEVELS[levelIndex]) LEVELS[levelIndex].spawn = Math.min(5, LEVELS[levelIndex].spawn + .1);
   if (/^[1-5]$/.test(event.key)) {
     const index = Number(event.key) - 1;
     if (lanes[index]) {
@@ -778,6 +781,15 @@ function draw() {
   ctx.textAlign = "right";
   ctx.fillText("FJORD RHEOSTAT // SYSTEM READY", W - 12, 22);
   ctx.textAlign = "left";
+  if (debugVisible) {
+    ctx.fillStyle = "rgba(4,16,27,.88)";
+    ctx.fillRect(W - 220, 36, 208, 78);
+    ctx.fillStyle = "#bfeaff";
+    ctx.font = "12px Consolas";
+    ctx.fillText("DEBUG  D: close  [ ]: spawn", W - 208, 58);
+    ctx.fillText(`FPS ${fps.toFixed(1)}  Cargo ${cargos.length}`, W - 208, 78);
+    ctx.fillText(`Spawn ${LEVELS[levelIndex].spawn.toFixed(1)}s  Collisions ${collisions}`, W - 208, 98);
+  }
 }
 
 resizeCanvas();
