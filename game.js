@@ -47,6 +47,43 @@ function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
 
+class Conveyor {
+  constructor(lane, points, width = 48, speed = 1, direction = 1) {
+    this.lane = lane;
+    this.points = points;
+    this.width = width;
+    this.speed = speed;
+    this.direction = direction;
+  }
+
+  draw(time) {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#07131c";
+    ctx.lineWidth = this.width + 16;
+    ctx.beginPath();
+    ctx.moveTo(this.points[0].x, this.points[0].y);
+    for (let i = 1; i < this.points.length; i++) ctx.lineTo(this.points[i].x, this.points[i].y);
+    ctx.stroke();
+    ctx.strokeStyle = "#81949a";
+    ctx.lineWidth = this.width + 8;
+    ctx.stroke();
+    ctx.strokeStyle = "#274552";
+    ctx.lineWidth = this.width;
+    ctx.stroke();
+    ctx.strokeStyle = "#d7edf0";
+    ctx.globalAlpha = .42;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([18, 24]);
+    ctx.lineDashOffset = -(time * this.speed * 45 * this.direction);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+}
+
 function drawEnvironment(level) {
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   sky.addColorStop(0, "#9fc8d8");
