@@ -231,11 +231,12 @@ class Cargo {
 }
 
 class Iceberg {
-  constructor(laneIndex, progress = .58, size = 42) {
+  constructor(laneIndex, progress = .58, size = 42, pattern = "drift") {
     this.laneIndex = laneIndex;
     this.progress = progress;
     this.size = size;
     this.phase = Math.random() * Math.PI * 2;
+    this.pattern = pattern;
     this.blocked = true;
   }
 
@@ -243,12 +244,22 @@ class Iceberg {
     const lane = lanes[this.laneIndex];
     if (!lane) return {x:0,y:0};
     const base = pointOnPath(lane.points, this.progress);
-    return { x: base.x + Math.sin(ambientTime * .5 + this.phase) * 12, y: base.y };
+    let x = base.x;
+    let y = base.y;
+    if (this.pattern === "drift") x += Math.sin(ambientTime * .5 + this.phase) * 12;
+    if (this.pattern === "vertical") y += Math.sin(ambientTime * .7 + this.phase) * 18;
+    if (this.pattern === "pause") x += (Math.sin(ambientTime * .35 + this.phase) > .35 ? 14 : 0);
+    return { x, y };
   }
 
   draw() {
     const p = this.position();
     ctx.save();
+    ctx.strokeStyle = "#ff8c73";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 7]);
+    ctx.beginPath(); ctx.arc(p.x, p.y, this.size + 10 + Math.sin(ambientTime * 4) * 4, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
     ctx.translate(p.x, p.y);
     ctx.fillStyle = "#173f55";
     ctx.strokeStyle = "#b1edf4";
