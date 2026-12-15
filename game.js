@@ -284,6 +284,25 @@ function pointOnPath(points, progress) {
   return { ...points[points.length - 1] };
 }
 
+function updateHUD() {
+  const targets = [10, 20, 28, 36, 50];
+  const limits = [2, 3, 3, 3, 4];
+  const seconds = Math.max(0, Math.ceil(timerRemaining));
+  const time = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  document.getElementById("hud-level").textContent = `0${levelIndex + 1}`;
+  document.getElementById("hud-time").textContent = time;
+  document.getElementById("hud-time").classList.toggle("warning", seconds <= 10);
+  document.getElementById("hud-score").textContent = String(score).padStart(6, "0");
+  document.getElementById("hud-cargo").textContent = delivered;
+  document.getElementById("hud-target").textContent = targets[levelIndex];
+  document.getElementById("hud-combo").textContent = `x${combo}`;
+  document.getElementById("hud-impact").textContent = `${Math.max(0, limits[levelIndex] - collisions)} LEFT`;
+  document.getElementById("message-text").textContent =
+    seconds <= 10 ? "TIMER CRITICAL - DELIVER CLEANLY" :
+    warningFlash > 0 ? "COLLISION WARNING - ADJUST A LANE" :
+    `Lane ${activeLane + 1} selected - ${lanes[activeLane]?.resistance ? Math.round(lanes[activeLane].resistance) : 0}% resistance`;
+}
+
 function updateCargo(dt) {
   spawnTimers.forEach((value, i) => {
     spawnTimers[i] -= dt;
@@ -441,6 +460,8 @@ function showLevelIntro(index) {
   createLaneControls(laneCount);
   cargos = [];
   spawnTimers = lanes.map((_, i) => 1 + i * .8);
+  delivered = 0; score = 0; combo = 1; comboBest = 1; collisions = 0;
+  timerRemaining = [180, 150, 135, 120, 105][index];
   icebergs = [];
   if (index >= 1) {
     icebergs.push(new Iceberg(index === 1 ? 1 : 0, .58, index >= 3 ? 52 : 42));
@@ -520,6 +541,7 @@ function gameLoop(now) {
   ambientTime += dt;
   if (lanes.length) updateLaneControls(dt);
   if (lanes.length && state === STATES.PLAYING) updateCargo(dt);
+  if (lanes.length) updateHUD();
   collisionCooldown = Math.max(0, collisionCooldown - dt);
   comboPopups.forEach(popup => { popup.life -= dt; popup.y -= 38 * dt; });
   comboPopups = comboPopups.filter(popup => popup.life > 0);
