@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Fjord Rheostat</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game-shell">
+    <header id="top-hud" aria-label="Game status">
+      <div class="hud-brand"><span class="brand-mark"></span><span>FJORD <b>RHEOSTAT</b></span></div>
+      <div class="hud-stat"><span>LEVEL</span><strong id="hud-level">01</strong></div>
+      <div class="hud-stat timer-stat"><span>TIME</span><strong id="hud-time">03:00</strong></div>
+      <div class="hud-stat"><span>SCORE</span><strong id="hud-score">000000</strong></div>
+      <div class="hud-stat"><span>CARGO</span><strong><span id="hud-cargo">0</span>/<span id="hud-target">10</span></strong></div>
+      <div class="hud-stat combo-stat"><span>COMBO</span><strong id="hud-combo">x1</strong></div>
+      <div class="hud-stat"><span>IMPACT</span><strong id="hud-impact">2 LEFT</strong></div>
+    </header>
+
+    <section id="game-stage">
+      <aside id="left-panel" aria-label="Lane rheostats">
+        <div class="panel-heading"><span>LANE CONTROL</span><small>RESISTANCE</small></div>
+        <div id="rheostat-list"></div>
+      </aside>
+      <div id="canvas-wrap">
+        <canvas id="game-canvas" width="1280" height="720" aria-label="Fjord Rheostat game"></canvas>
+        <div id="overlay" class="overlay hidden"></div>
+      </div>
+    </section>
+
+    <footer id="bottom-hud">
+      <div id="message"><span class="status-dot"></span><span id="message-text">Select a lane and adjust its resistance</span></div>
+      <button id="start-button" class="primary">START</button>
+      <button id="pause-button">PAUSE</button>
+      <button id="restart-button">RESTART</button>
+      <button id="sound-button" aria-label="Toggle sound">SOUND <span id="sound-state">ON</span></button>
+    </footer>
+  </main>
+  <div id="orientation-hint">Rotate your device for the best view</div>
+  <script src="game.js"></script>
+</body>
+</html>
