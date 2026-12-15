@@ -94,6 +94,15 @@ const laneDefaults = [
 
 let lanes = [];
 let activeLane = 0;
+let cargos = [];
+let cargoId = 0;
+let spawnTimers = [];
+let delivered = 0;
+let score = 0;
+let combo = 1;
+let comboBest = 1;
+let collisions = 0;
+let timerRemaining = 180;
 
 function createLaneControls(count) {
   lanes = laneDefaults.slice(0, count).map((lane, i) => ({
@@ -151,6 +160,84 @@ function updateLaneControls(dt) {
     el.querySelector(".lane-light").classList.toggle("blocked", lane.blocked);
     el.classList.toggle("surge", lane.surgeTimer > 0);
   });
+}
+
+class Cargo {
+  constructor(laneIndex) {
+    this.id = ++cargoId;
+    this.laneIndex = laneIndex;
+    this.progress = 0;
+    this.position = { ...lanes[laneIndex].points[0] };
+    this.radius = 10;
+    this.delivered = false;
+  }
+
+  update(dt) {
+    if (!lanes[this.laneIndex] || lanes[this.laneIndex].blocked) return;
+    const speed = 105 + lanes[this.laneIndex].speed * 210;
+    this.progress += (speed * dt) / 1110;
+    this.position = pointOnPath(lanes[this.laneIndex].points, this.progress);
+  }
+
+  draw() {
+    ctx.save();
+    ctx.translate(this.position.x, this.position.y);
+    ctx.shadowColor = "#9cecff";
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = "#d7f7ff";
+    ctx.beginPath();
+    ctx.moveTo(0, -12); ctx.lineTo(13, -5); ctx.lineTo(10, 8);
+    ctx.lineTo(-9, 9); ctx.lineTo(-14, -4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#75b4c7"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
+}
+
+function pointOnPath(points, progress) {
+  if (!points.length) return { x: 0, y: 0 };
+  const lengths = [];
+  let total = 0;
+  for (let i = 1; i < points.length; i++) {
+    const length = Math.hypot(points[i].x - points[i - 1].x, points[i].y - points[i - 1].y);
+    lengths.push(length); total += length;
+  }
+  let target = Math.max(0, Math.min(1, progress)) * total;
+  for (let i = 0; i < lengths.length; i++) {
+    if (target <= lengths[i]) {
+      const t = target / lengths[i];
+      return {
+        x: points[i].x + (points[i + 1].x - points[i].x) * t,
+        y: points[i].y + (points[i + 1].y - points[i].y) * t
+      };
+    }
+    target -= lengths[i];
+  }
+  return { ...points[points.length - 1] };
+}
+
+function updateCargo(dt) {
+  spawnTimers.forEach((value, i) => {
+    spawnTimers[i] -= dt;
+    if (spawnTimers[i] <= 0) {
+      cargos.push(new Cargo(i));
+      spawnTimers[i] = 2.8 + i * .35;
+    }
+  });
+  timerRemaining -= dt;
+  for (let i = cargos.length - 1; i >= 0; i--) {
+    cargos[i].update(dt);
+    if (cargos[i].progress >= 1) {
+      cargos[i].delivered = true;
+      cargos.splice(i, 1);
+      delivered++;
+      score += 100 * combo;
+      if (combo < 3) combo++;
+      else if (combo === 3) combo = 5;
+      else if (combo === 5) combo = 7;
+      comboBest = Math.max(comboBest, combo);
+      timerRemaining += levelIndex >= 4 ? 3 : 2;
+    }
+  }
 }
 
 function drawEnvironment(level) {
@@ -281,6 +368,8 @@ function showLevelIntro(index) {
   levelIndex = index;
   const laneCount = [2, 3, 4, 4, 5][index];
   createLaneControls(laneCount);
+  cargos = [];
+  spawnTimers = lanes.map((_, i) => 1 + i * .8);
   transition(STATES.LEVEL_INTRO);
   overlay.innerHTML = `
     <div class="menu-card">
@@ -355,6 +444,7 @@ function gameLoop(now) {
   fps += ((1 / Math.max(dt, 0.001)) - fps) * 0.08;
   ambientTime += dt;
   if (lanes.length) updateLaneControls(dt);
+  if (lanes.length && state === STATES.PLAYING) updateCargo(dt);
   draw();
   requestAnimationFrame(gameLoop);
 }
@@ -362,6 +452,11 @@ function gameLoop(now) {
 function draw() {
   ctx.clearRect(0, 0, W, H);
   drawEnvironment(levelIndex);
+  lanes.forEach((lane, i) => {
+    const belt = new Conveyor(i, lane.points, 42, lane.speed);
+    belt.draw(ambientTime);
+  });
+  cargos.forEach(cargo => cargo.draw());
   ctx.fillStyle = "#9bc1ce";
   ctx.font = "12px Segoe UI";
   ctx.fillText(`FPS ${Math.round(fps)}`, 12, 22);
