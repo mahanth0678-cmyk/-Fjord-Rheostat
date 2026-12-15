@@ -279,6 +279,8 @@ function showLevelSelect() {
 
 function showLevelIntro(index) {
   levelIndex = index;
+  const laneCount = [2, 3, 4, 4, 5][index];
+  createLaneControls(laneCount);
   transition(STATES.LEVEL_INTRO);
   overlay.innerHTML = `
     <div class="menu-card">
@@ -352,6 +354,7 @@ function gameLoop(now) {
   lastTime = now;
   fps += ((1 / Math.max(dt, 0.001)) - fps) * 0.08;
   ambientTime += dt;
+  if (lanes.length) updateLaneControls(dt);
   draw();
   requestAnimationFrame(gameLoop);
 }
