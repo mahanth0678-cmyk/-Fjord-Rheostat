@@ -84,6 +84,40 @@ class Conveyor {
   }
 }
 
+function detectCollisions() {
+  warningFlash = Math.max(0, warningFlash - 1);
+  for (let i = 0; i < cargos.length; i++) {
+    for (let j = i + 1; j < cargos.length; j++) {
+      const a = cargos[i], b = cargos[j];
+      if (a.laneIndex === b.laneIndex && Math.abs(a.progress - b.progress) < .025) {
+        registerCollision(a.position);
+        b.progress = Math.max(0, b.progress - .02);
+        break;
+      }
+    }
+  }
+  for (const cargo of cargos) {
+    for (const iceberg of icebergs) {
+      if (cargo.laneIndex !== iceberg.laneIndex) continue;
+      const pos = iceberg.position();
+      if (Math.hypot(cargo.position.x - pos.x, cargo.position.y - pos.y) < iceberg.size * .9) {
+        registerCollision(pos);
+        cargo.progress = Math.max(0, cargo.progress - .04);
+      }
+    }
+  }
+}
+
+let collisionCooldown = 0;
+function registerCollision(position) {
+  if (collisionCooldown > 0) return;
+  collisionCooldown = 1.2;
+  collisions++;
+  score = Math.max(0, score - 250);
+  combo = 1;
+  warningFlash = 18;
+}
+
 const laneDefaults = [
   { name: "LANE 01", points: [{x:70,y:430},{x:1180,y:430}] },
   { name: "LANE 02", points: [{x:70,y:520},{x:1180,y:520}] },
@@ -103,6 +137,8 @@ let combo = 1;
 let comboBest = 1;
 let collisions = 0;
 let timerRemaining = 180;
+let icebergs = [];
+let warningFlash = 0;
 
 function createLaneControls(count) {
   lanes = laneDefaults.slice(0, count).map((lane, i) => ({
@@ -193,6 +229,38 @@ class Cargo {
   }
 }
 
+class Iceberg {
+  constructor(laneIndex, progress = .58, size = 42) {
+    this.laneIndex = laneIndex;
+    this.progress = progress;
+    this.size = size;
+    this.phase = Math.random() * Math.PI * 2;
+    this.blocked = true;
+  }
+
+  position() {
+    const lane = lanes[this.laneIndex];
+    if (!lane) return {x:0,y:0};
+    const base = pointOnPath(lane.points, this.progress);
+    return { x: base.x + Math.sin(ambientTime * .5 + this.phase) * 12, y: base.y };
+  }
+
+  draw() {
+    const p = this.position();
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.fillStyle = "#173f55";
+    ctx.strokeStyle = "#b1edf4";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-this.size*.7, this.size*.35); ctx.lineTo(-this.size*.45,-this.size*.45);
+    ctx.lineTo(this.size*.05,-this.size*.75); ctx.lineTo(this.size*.65,-this.size*.15);
+    ctx.lineTo(this.size*.72,this.size*.42); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+
 function pointOnPath(points, progress) {
   if (!points.length) return { x: 0, y: 0 };
   const lengths = [];
@@ -223,6 +291,7 @@ function updateCargo(dt) {
       spawnTimers[i] = 2.8 + i * .35;
     }
   });
+  detectCollisions();
   timerRemaining -= dt;
   for (let i = cargos.length - 1; i >= 0; i--) {
     cargos[i].update(dt);
@@ -370,6 +439,10 @@ function showLevelIntro(index) {
   createLaneControls(laneCount);
   cargos = [];
   spawnTimers = lanes.map((_, i) => 1 + i * .8);
+  icebergs = [];
+  if (index >= 1) {
+    icebergs.push(new Iceberg(index === 1 ? 1 : 0, .58, index >= 3 ? 52 : 42));
+  }
   transition(STATES.LEVEL_INTRO);
   overlay.innerHTML = `
     <div class="menu-card">
@@ -445,6 +518,7 @@ function gameLoop(now) {
   ambientTime += dt;
   if (lanes.length) updateLaneControls(dt);
   if (lanes.length && state === STATES.PLAYING) updateCargo(dt);
+  collisionCooldown = Math.max(0, collisionCooldown - dt);
   draw();
   requestAnimationFrame(gameLoop);
 }
@@ -456,6 +530,7 @@ function draw() {
     const belt = new Conveyor(i, lane.points, 42, lane.speed);
     belt.draw(ambientTime);
   });
+  icebergs.forEach(iceberg => iceberg.draw());
   cargos.forEach(cargo => cargo.draw());
   ctx.fillStyle = "#9bc1ce";
   ctx.font = "12px Segoe UI";
