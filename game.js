@@ -47,6 +47,14 @@ function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
 
+const LEVELS = [
+  { name:"Rheostat Training", lanes:2, target:10, collisions:2, timer:180, spawn:2.8, maxSpeed:1, icebergs:[], hazards:[] },
+  { name:"Glacier Crisis", lanes:3, target:20, collisions:3, timer:150, spawn:2.4, maxSpeed:1.05, icebergs:[{lane:1,progress:.58,size:42,pattern:"drift"}], hazards:["icebergs"] },
+  { name:"Calving Season", lanes:4, target:28, collisions:3, timer:135, spawn:2.1, maxSpeed:1.1, icebergs:[{lane:0,progress:.46,size:50,pattern:"vertical"},{lane:2,progress:.68,size:48,pattern:"drift"}], hazards:["icebergs","calving"] },
+  { name:"Whiteout Shift", lanes:4, target:36, collisions:3, timer:120, spawn:1.9, maxSpeed:1.15, icebergs:[{lane:1,progress:.55,size:52,pattern:"pause"},{lane:3,progress:.72,size:46,pattern:"drift"}], hazards:["blizzard","surges","icebergs"] },
+  { name:"Fjord Master", lanes:5, target:50, collisions:4, timer:105, spawn:1.65, maxSpeed:1.2, icebergs:[{lane:0,progress:.42,size:58,pattern:"pause"},{lane:2,progress:.62,size:54,pattern:"vertical"},{lane:4,progress:.75,size:48,pattern:"drift"}], hazards:["blizzard","surges","calving","icebergs"] }
+];
+
 class Conveyor {
   constructor(lane, points, width = 48, speed = 1, direction = 1) {
     this.lane = lane;
@@ -175,6 +183,25 @@ function createLaneControls(count) {
 
 function highlightActiveLane() {
   document.querySelectorAll(".rheostat").forEach((el, i) => el.classList.toggle("active", i === activeLane));
+}
+
+function loadLevel(n) {
+  levelIndex = Math.max(0, Math.min(4, n));
+  const config = LEVELS[levelIndex];
+  createLaneControls(config.lanes);
+  cargos = [];
+  icebergs = config.icebergs.map(item => new Iceberg(item.lane, item.progress, item.size, item.pattern));
+  spawnTimers = lanes.map((_, i) => 1 + i * .7);
+  delivered = 0;
+  score = 0;
+  combo = 1;
+  comboBest = 1;
+  collisions = 0;
+  timerRemaining = config.timer;
+  cargoId = 0;
+  activeLane = 0;
+  highlightActiveLane();
+  transition(STATES.PLAYING);
 }
 
 function adjustResistanceFromPointer(event, laneIndex) {
@@ -467,16 +494,7 @@ function showLevelSelect() {
 
 function showLevelIntro(index) {
   levelIndex = index;
-  const laneCount = [2, 3, 4, 4, 5][index];
-  createLaneControls(laneCount);
-  cargos = [];
-  spawnTimers = lanes.map((_, i) => 1 + i * .8);
-  delivered = 0; score = 0; combo = 1; comboBest = 1; collisions = 0;
-  timerRemaining = [180, 150, 135, 120, 105][index];
-  icebergs = [];
-  if (index >= 1) {
-    icebergs.push(new Iceberg(index === 1 ? 1 : 0, .58, index >= 3 ? 52 : 42));
-  }
+  loadLevel(index);
   transition(STATES.LEVEL_INTRO);
   overlay.innerHTML = `
     <div class="menu-card">
