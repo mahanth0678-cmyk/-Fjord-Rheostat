@@ -26,6 +26,7 @@ let fps = 60;
 let levelIndex = 0;
 let debugVisible = false;
 let menuIndex = 0;
+let ambientTime = 0;
 
 const SAVE_KEY = "fjord-rheostat-save-v1";
 let saveData = {
@@ -44,6 +45,62 @@ try {
 
 function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
+}
+
+function drawEnvironment(level) {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#9fc8d8");
+  sky.addColorStop(.48, "#3e7188");
+  sky.addColorStop(.49, "#b9dde5");
+  sky.addColorStop(1, "#08263a");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = "#dceaf0";
+  ctx.beginPath();
+  ctx.moveTo(0, 350);
+  for (let x = 0; x <= W; x += 160) {
+    const h = 82 + 42 * Math.sin(x * .008 + level);
+    ctx.lineTo(x + 80, 350 - h);
+    ctx.lineTo(x + 160, 350);
+  }
+  ctx.lineTo(W, 350); ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = "#789ead";
+  ctx.beginPath(); ctx.moveTo(0, 350);
+  for (let x = 0; x <= W; x += 210) {
+    ctx.lineTo(x + 105, 260 - (x % 420) * .05);
+    ctx.lineTo(x + 210, 350);
+  }
+  ctx.closePath(); ctx.fill();
+
+  ctx.fillStyle = "#0b3a53";
+  ctx.fillRect(0, 350, W, 370);
+  ctx.strokeStyle = "rgba(150,220,235,.18)";
+  ctx.lineWidth = 1;
+  for (let y = 370; y < H; y += 18) {
+    ctx.beginPath();
+    for (let x = 0; x <= W; x += 20) {
+      const yy = y + Math.sin(x * .018 + ambientTime * .8 + y) * 3;
+      x === 0 ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy);
+    }
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = .45;
+  ctx.fillStyle = "#d8f1f5";
+  for (let i = 0; i < 9; i++) {
+    const x = ((i * 173 + ambientTime * (4 + i % 3)) % (W + 180)) - 90;
+    const y = 330 + (i % 4) * 92;
+    ctx.beginPath();
+    ctx.moveTo(x - 32, y);
+    ctx.lineTo(x - 18, y - 12);
+    ctx.lineTo(x + 28, y - 7);
+    ctx.lineTo(x + 38, y + 5);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
 }
 
 function transition(nextState) {
@@ -175,14 +232,14 @@ function gameLoop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
   fps += ((1 / Math.max(dt, 0.001)) - fps) * 0.08;
+  ambientTime += dt;
   draw();
   requestAnimationFrame(gameLoop);
 }
 
 function draw() {
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#071927";
-  ctx.fillRect(0, 0, W, H);
+  drawEnvironment(levelIndex);
   ctx.fillStyle = "#9bc1ce";
   ctx.font = "12px Segoe UI";
   ctx.fillText(`FPS ${Math.round(fps)}`, 12, 22);
