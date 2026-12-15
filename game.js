@@ -43,6 +43,11 @@ try {
   // Storage can be unavailable in private or embedded contexts.
 }
 
+function unlockLevel(nextIndex) {
+  saveData.unlocked = Math.max(saveData.unlocked, Math.min(5, nextIndex + 1));
+  persistSave();
+}
+
 function persistSave() {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
 }
@@ -471,7 +476,7 @@ function completeLevel() {
   const record = saveData.levels[levelIndex];
   record.best = Math.max(record.best, score);
   record.stars = Math.max(record.stars, stars);
-  if (levelIndex < 4) saveData.unlocked = Math.max(saveData.unlocked, levelIndex + 2);
+  if (levelIndex < 4) unlockLevel(levelIndex + 1);
   persistSave();
   transition(levelIndex === 4 ? STATES.VICTORY : STATES.LEVEL_COMPLETE);
   overlay.classList.remove("hidden");
