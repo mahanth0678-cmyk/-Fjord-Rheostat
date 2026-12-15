@@ -175,6 +175,7 @@ let icebergs = [];
 let warningFlash = 0;
 let comboPopups = [];
 let splashes = [];
+let blizzardTimer = 0;
 
 function createLaneControls(count) {
   lanes = laneDefaults.slice(0, count).map((lane, i) => ({
@@ -228,6 +229,7 @@ function loadLevel(n) {
   cargoId = 0;
   activeLane = 0;
   splashes = [];
+  surgeTimer = 6;
   if (LEVELS[levelIndex].hazards.includes("calving")) {
     splashes.push({ x: 820, y: 380, life: 1.8, max: 1.8 });
   }
@@ -398,6 +400,23 @@ function updateCargo(dt) {
     }
   }
   checkLevelOutcome();
+}
+
+let surgeTimer = 0;
+let surgeInterval = 8;
+function applyHazards(dt) {
+  const hazards = LEVELS[levelIndex].hazards;
+  if (hazards.includes("surges")) {
+    surgeTimer -= dt;
+    if (surgeTimer <= 0 && lanes.length) {
+      const lane = lanes[Math.floor(Math.random() * lanes.length)];
+      lane.targetResistance = Math.min(100, lane.targetResistance + 25);
+      lane.surgeTimer = 3.5;
+      surgeTimer = surgeInterval;
+    }
+  }
+  lanes.forEach(lane => lane.surgeTimer = Math.max(0, lane.surgeTimer - dt));
+  blizzardTimer += dt;
 }
 
 function checkLevelOutcome() {
@@ -640,6 +659,7 @@ function gameLoop(now) {
   fps += ((1 / Math.max(dt, 0.001)) - fps) * 0.08;
   ambientTime += dt;
   if (lanes.length) updateLaneControls(dt);
+  if (lanes.length && state === STATES.PLAYING) applyHazards(dt);
   if (lanes.length && state === STATES.PLAYING) updateCargo(dt);
   if (lanes.length) updateHUD();
   collisionCooldown = Math.max(0, collisionCooldown - dt);
@@ -683,6 +703,18 @@ function draw() {
     }
     ctx.restore();
   });
+  if (LEVELS[levelIndex].hazards.includes("blizzard")) {
+    ctx.save();
+    ctx.fillStyle = "rgba(220,245,250,.12)";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "rgba(240,252,255,.72)";
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 97 + ambientTime * (80 + i % 9)) % W;
+      const y = (i * 53 + ambientTime * (160 + i % 7)) % H;
+      ctx.beginPath(); ctx.arc(x, y, 1 + i % 3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
   ctx.fillStyle = "#9bc1ce";
   ctx.font = "12px Segoe UI";
   ctx.fillText(`FPS ${Math.round(fps)}`, 12, 22);
