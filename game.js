@@ -25,6 +25,26 @@ let lastTime = performance.now();
 let fps = 60;
 let levelIndex = 0;
 let debugVisible = false;
+let menuIndex = 0;
+
+const SAVE_KEY = "fjord-rheostat-save-v1";
+let saveData = {
+  unlocked: 1,
+  levels: Array.from({ length: 5 }, () => ({ best: 0, stars: 0 }))
+};
+
+try {
+  const stored = JSON.parse(localStorage.getItem(SAVE_KEY));
+  if (stored && Array.isArray(stored.levels)) {
+    saveData = { ...saveData, ...stored };
+  }
+} catch (_) {
+  // Storage can be unavailable in private or embedded contexts.
+}
+
+function persistSave() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(saveData)); } catch (_) {}
+}
 
 function transition(nextState) {
   previousState = state;
@@ -42,8 +62,114 @@ function resizeCanvas() {
   canvas.style.height = `${rect.height}px`;
 }
 
+function showMenu() {
+  transition(STATES.MENU);
+  overlay.classList.remove("hidden");
+  overlay.innerHTML = `
+    <div class="menu-card">
+      <h1>FJORD RHEOSTAT</h1>
+      <p>Balance five cargo lanes against the Arctic current.</p>
+      <div class="menu-actions">
+        <button id="menu-start" class="selected">START MISSION</button>
+        <button id="menu-levels">LEVEL SELECT</button>
+        <button id="menu-instructions">INSTRUCTIONS</button>
+      </div>
+    </div>`;
+  document.getElementById("menu-start").addEventListener("click", showLevelSelect);
+  document.getElementById("menu-levels").addEventListener("click", showLevelSelect);
+  document.getElementById("menu-instructions").addEventListener("click", showInstructions);
+  menuIndex = 0;
+}
+
+function showInstructions() {
+  overlay.innerHTML = `
+    <div class="menu-card">
+      <h1>CONTROL NOTES</h1>
+      <p>Select lanes with 1–5 or the left panel. Drag a dial or use ←/→ to change resistance. Lower resistance means faster cargo. Keep cargo separated and avoid red icebergs.</p>
+      <div class="menu-actions"><button id="instructions-back" class="selected">BACK</button></div>
+    </div>`;
+  document.getElementById("instructions-back").addEventListener("click", showMenu);
+}
+
+function showLevelSelect() {
+  transition(STATES.LEVEL_SELECT);
+  overlay.classList.remove("hidden");
+  let cards = "";
+  for (let i = 0; i < 5; i++) {
+    const unlocked = i < saveData.unlocked;
+    const record = saveData.levels[i];
+    cards += `<button class="level-button ${unlocked ? "" : "locked"}" data-level="${i}" ${unlocked ? "" : "disabled"}>
+      <b>0${i + 1}</b><small>${unlocked ? `${record.stars ? "★".repeat(record.stars) : "OPEN"}` : "LOCKED"}</small>
+    </button>`;
+  }
+  overlay.innerHTML = `
+    <div class="menu-card">
+      <h1>SELECT SECTOR</h1>
+      <div class="level-grid">${cards}</div>
+      <div class="menu-actions"><button id="levels-back" class="selected">BACK</button></div>
+    </div>`;
+  document.querySelectorAll(".level-button").forEach(button => {
+    button.addEventListener("click", () => showLevelIntro(Number(button.dataset.level)));
+  });
+  document.getElementById("levels-back").addEventListener("click", showMenu);
+}
+
+function showLevelIntro(index) {
+  levelIndex = index;
+  transition(STATES.LEVEL_INTRO);
+  overlay.innerHTML = `
+    <div class="menu-card">
+      <h1>SECTOR 0${index + 1}</h1>
+      <p id="intro-description">Preparing fjord control systems...</p>
+      <div class="menu-actions"><button id="intro-start" class="selected">ENTER SECTOR</button></div>
+    </div>`;
+  document.getElementById("intro-start").addEventListener("click", () => {
+    overlay.classList.add("hidden");
+    transition(STATES.PLAYING);
+  });
+}
+
+window.addEventListener("keydown", event => {
+  if (event.key === "Enter") {
+    if (state === STATES.MENU) showLevelSelect();
+    else if (state === STATES.LEVEL_INTRO) {
+      overlay.classList.add("hidden");
+      transition(STATES.PLAYING);
+    }
+  }
+  if (event.key.toLowerCase() === "p" && (state === STATES.PLAYING || state === STATES.PAUSED)) {
+    state === STATES.PAUSED ? resumeGame() : pauseGame();
+  }
+});
+
+function pauseGame() {
+  if (state !== STATES.PLAYING) return;
+  transition(STATES.PAUSED);
+  overlay.classList.remove("hidden");
+  overlay.innerHTML = `<div class="menu-card"><h1>PAUSED</h1><p>Control systems holding.</p><div class="menu-actions"><button id="resume-button" class="selected">RESUME</button><button id="pause-restart">RESTART</button></div></div>`;
+  document.getElementById("resume-button").addEventListener("click", resumeGame);
+  document.getElementById("pause-restart").addEventListener("click", restartLevel);
+}
+
+function resumeGame() {
+  overlay.classList.add("hidden");
+  transition(STATES.PLAYING);
+  lastTime = performance.now();
+}
+
+function restartLevel() {
+  overlay.classList.add("hidden");
+  transition(STATES.PLAYING);
+}
+
 window.addEventListener("resize", resizeCanvas);
 window.addEventListener("orientationchange", resizeCanvas);
+
+document.getElementById("start-button").addEventListener("click", showLevelSelect);
+document.getElementById("pause-button").addEventListener("click", () => state === STATES.PAUSED ? resumeGame() : pauseGame());
+document.getElementById("restart-button").addEventListener("click", restartLevel);
+
+showMenu();
 
 function gameLoop(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
