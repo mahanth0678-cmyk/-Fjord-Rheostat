@@ -372,7 +372,7 @@ function updateCargo(dt) {
     spawnTimers[i] -= dt;
     if (spawnTimers[i] <= 0) {
       cargos.push(new Cargo(i));
-      spawnTimers[i] = 2.8 + i * .35;
+      spawnTimers[i] = LEVELS[levelIndex].spawn + i * .12;
     }
   });
   detectCollisions();
@@ -392,6 +392,43 @@ function updateCargo(dt) {
       comboPopups.push({ text: `CLEAN x${combo}`, x: 640, y: 320, life: 1.2 });
     }
   }
+  checkLevelOutcome();
+}
+
+function checkLevelOutcome() {
+  const config = LEVELS[levelIndex];
+  if (delivered >= config.target) completeLevel();
+  if (timerRemaining <= 0) gameOver("Time expired");
+  if (collisions > config.collisions) gameOver("Collision limit reached");
+}
+
+function completeLevel() {
+  if (state !== STATES.PLAYING) return;
+  const collisionRatio = Math.max(0, 1 - collisions / LEVELS[levelIndex].collisions);
+  const stars = collisionRatio > .75 && score > 1500 ? 3 : collisionRatio > .35 ? 2 : 1;
+  const record = saveData.levels[levelIndex];
+  record.best = Math.max(record.best, score);
+  record.stars = Math.max(record.stars, stars);
+  if (levelIndex < 4) saveData.unlocked = Math.max(saveData.unlocked, levelIndex + 2);
+  persistSave();
+  transition(levelIndex === 4 ? STATES.VICTORY : STATES.LEVEL_COMPLETE);
+  overlay.classList.remove("hidden");
+  overlay.innerHTML = `<div class="menu-card"><h1>${levelIndex === 4 ? "FJORD MASTER" : "SECTOR COMPLETE"}</h1>
+    <p>Score ${String(score).padStart(6,"0")} // Best combo x${comboBest} // Collisions ${collisions}</p>
+    <p>${"★".repeat(stars)}${"☆".repeat(3 - stars)}</p>
+    <div class="menu-actions">${levelIndex < 4 ? '<button id="continue-button" class="selected">CONTINUE</button>' : '<button id="victory-menu" class="selected">MAIN MENU</button>'}<button id="complete-restart">REPLAY</button></div></div>`;
+  if (levelIndex < 4) document.getElementById("continue-button").addEventListener("click", () => showLevelIntro(levelIndex + 1));
+  else document.getElementById("victory-menu").addEventListener("click", showMenu);
+  document.getElementById("complete-restart").addEventListener("click", () => loadLevel(levelIndex));
+}
+
+function gameOver(reason) {
+  if (state !== STATES.PLAYING) return;
+  transition(STATES.GAME_OVER);
+  overlay.classList.remove("hidden");
+  overlay.innerHTML = `<div class="menu-card"><h1>MISSION LOST</h1><p>${reason}</p><p>Delivered ${delivered}/${LEVELS[levelIndex].target}</p><div class="menu-actions"><button id="retry-button" class="selected">RETRY</button><button id="gameover-menu">MENU</button></div></div>`;
+  document.getElementById("retry-button").addEventListener("click", () => loadLevel(levelIndex));
+  document.getElementById("gameover-menu").addEventListener("click", showMenu);
 }
 
 function drawEnvironment(level) {
