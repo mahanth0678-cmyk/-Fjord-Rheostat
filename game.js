@@ -439,6 +439,7 @@ function completeLevel() {
   overlay.classList.remove("hidden");
   overlay.innerHTML = `<div class="menu-card"><h1>${levelIndex === 4 ? "FJORD MASTER" : "SECTOR COMPLETE"}</h1>
     <p>Score ${String(score).padStart(6,"0")} // Best combo x${comboBest} // Collisions ${collisions}</p>
+    ${levelIndex === 4 ? `<p>Overall best: ${saveData.levels.reduce((sum, record) => sum + record.best, 0).toString().padStart(6,"0")}</p>` : ""}
     <p>${"★".repeat(stars)}${"☆".repeat(3 - stars)}</p>
     <div class="menu-actions">${levelIndex < 4 ? '<button id="continue-button" class="selected">CONTINUE</button>' : '<button id="victory-menu" class="selected">MAIN MENU</button>'}<button id="complete-restart">REPLAY</button></div></div>`;
   if (levelIndex < 4) document.getElementById("continue-button").addEventListener("click", () => showLevelIntro(levelIndex + 1));
