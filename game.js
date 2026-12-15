@@ -151,6 +151,7 @@ function registerCollision(position) {
   combo = 1;
   warningFlash = 18;
   spawnParticles(position.x, position.y, "#b9eef7", 24);
+  synthTone(110, .18, "sawtooth", .055);
 }
 
 const laneDefaults = [
@@ -177,6 +178,29 @@ let warningFlash = 0;
 let comboPopups = [];
 let splashes = [];
 let blizzardTimer = 0;
+let soundEnabled = true;
+let audioContext = null;
+
+function ensureAudio() {
+  if (!soundEnabled) return null;
+  if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioContext.state === "suspended") audioContext.resume();
+  return audioContext;
+}
+
+function synthTone(frequency, duration = .08, type = "sine", gainValue = .035) {
+  const ac = ensureAudio();
+  if (!ac) return;
+  const oscillator = ac.createOscillator();
+  const gain = ac.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, ac.currentTime);
+  gain.gain.setValueAtTime(gainValue, ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001, ac.currentTime + duration);
+  oscillator.connect(gain).connect(ac.destination);
+  oscillator.start();
+  oscillator.stop(ac.currentTime + duration);
+}
 
 function createLaneControls(count) {
   lanes = laneDefaults.slice(0, count).map((lane, i) => ({
@@ -400,6 +424,7 @@ function updateCargo(dt) {
       comboBest = Math.max(comboBest, combo);
       timerRemaining += levelIndex >= 4 ? 3 : 2;
       comboPopups.push({ text: `CLEAN x${combo}`, x: 640, y: 320, life: 1.2 });
+      synthTone(480 + combo * 35, .12, "triangle", .04);
     }
   }
   checkLevelOutcome();
@@ -664,6 +689,10 @@ window.addEventListener("orientationchange", resizeCanvas);
 document.getElementById("start-button").addEventListener("click", showLevelSelect);
 document.getElementById("pause-button").addEventListener("click", () => state === STATES.PAUSED ? resumeGame() : pauseGame());
 document.getElementById("restart-button").addEventListener("click", restartLevel);
+document.getElementById("sound-button").addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  document.getElementById("sound-state").textContent = soundEnabled ? "ON" : "OFF";
+});
 
 showMenu();
 
